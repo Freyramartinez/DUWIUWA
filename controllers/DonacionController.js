@@ -5,73 +5,115 @@ const Donacion = require('../models/Donacion');
 exports.generarTicket = (req, res) => {
   try {
     const { folio, donante, correo, monto, metodo, fecha, referencia } = req.body;
+    const path = require('path'); // Lo requerimos aquí para la ruta del logo
 
     const esPaynet = (metodo || '').toLowerCase().includes('efectivo') ||
                      (metodo || '').toLowerCase().includes('paynet');
 
-    const doc = new PDFDocument({ margin: 50 });
+    // Creamos el documento con un margen superior más amplio para el logo
+    const doc = new PDFDocument({ margin: 40, size: 'A4' });
 
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename=ticket-${folio}.pdf`);
     doc.pipe(res);
 
-    // Encabezado
-    doc.fontSize(22).fillColor('#6a1b9a').text('WOMEN SAFETY', { align: 'center' });
-    doc.moveDown(0.5);
-    doc.fontSize(14).fillColor('#333333')
-       .text(esPaynet ? 'Ficha de pago en efectivo' : '¡Gracias por tu apoyo!', { align: 'center' });
-    doc.moveDown(2);
+    // ==========================================
+    // 1. DISEÑO DEL ENCABEZADO (Fondo Morado)
+    // ==========================================
+    // Pintamos un rectángulo morado en la parte superior
+    doc.rect(0, 0, doc.page.width, 100).fill('#6a1b9a');
 
-    doc.moveTo(50, doc.y).lineTo(550, doc.y).stroke();
-    doc.moveDown(1);
-
-    // Datos
-    doc.fontSize(12).fillColor('#000000');
-    doc.text(`Folio: `, { continued: true }).font('Helvetica-Bold').text(folio);
-    doc.font('Helvetica').text(`Donante: `, { continued: true }).font('Helvetica-Bold').text(donante);
-    doc.font('Helvetica').text(`Correo: `, { continued: true }).font('Helvetica-Bold').text(correo);
-    doc.font('Helvetica').text(`Método: `, { continued: true }).font('Helvetica-Bold').text(metodo);
-    doc.font('Helvetica').text(`Fecha: `, { continued: true }).font('Helvetica-Bold').text(fecha);
-
-    // Datos extra solo para Paynet
-    if (referencia) {
-      doc.font('Helvetica').text(`Vigencia: `, { continued: true }).font('Helvetica-Bold').text('72 horas');
+    // Insertamos el logo (ajusta la ruta si lo guardaste en /img/logo.png)
+    // Nota: Si tu logo es muy grande, ajusta el width: 150 a un número menor.
+    try {
+      const logoPath = path.join(__dirname, '../public/img/logo.png'); 
+      doc.image(logoPath, 40, 25, { width: 120 });
+    } catch (err) {
+      console.log('No se encontró el logo, continuando sin él...');
+      doc.fillColor('#ffffff').fontSize(20).text('WOMEN SAFETY', 40, 40);
     }
 
-    doc.moveDown(1);
-    doc.moveTo(50, doc.y).lineTo(550, doc.y).stroke();
-    doc.moveDown(1);
+    // Título del ticket a la derecha del encabezado
+    doc.fillColor('#ffffff')
+       .fontSize(18)
+       .font('Helvetica-Bold')
+       .text(esPaynet ? 'Ficha de Pago' : 'Comprobante de Donación', 350, 35, { align: 'right', width: 200 });
 
-    // Referencia destacada (solo Paynet)
+    // ==========================================
+    // 2. DATOS DEL RECIBO
+    // ==========================================
+    let y = 130; // Empezamos a escribir debajo del encabezado morado
+    doc.fillColor('#000000').fontSize(11).font('Helvetica');
+
+    // Función auxiliar para dibujar filas (Etiqueta a la izquierda, valor a la derecha)
+    const drawRow = (label, value, yPos, isHighlight = false) => {
+      doc.font('Helvetica').fillColor('#666666').text(label, 50, yPos);
+      doc.font('Helvetica-Bold').fillColor(isHighlight ? '#6a1b9a' : '#000000')
+         .text(value, 200, yPos, { width: 350, align: 'right' });
+      return yPos + 25; // Retorna la nueva altura para la siguiente fila
+    };
+
+    y = drawRow('Folio:', folio, y);
+    y = drawRow('Donante:', donante, y);
+    y = drawRow('Correo:', correo, y);
+    y = drawRow('Método:', metodo, y);
+    y = drawRow('Fecha:', fecha, y);
+
     if (referencia) {
-      doc.fontSize(11).font('Helvetica').fillColor('#666666')
-         .text('Referencia de pago', { align: 'center' });
-      doc.moveDown(0.3);
-      doc.fontSize(20).font('Courier-Bold').fillColor('#6a1b9a')
-         .text(referencia, { align: 'center' });
-      doc.moveDown(1.5);
+      y = drawRow('Vigencia:', '72 horas', y);
     }
 
-    // Monto
-    doc.fontSize(16).font('Helvetica-Bold').fillColor('#000')
-       .text(`Total donado: $${monto} MXN`, { align: 'right', color: '#6a1b9a' });
+    // Línea divisoria
+    doc.moveTo(50, y).lineTo(550, y).lineWidth(1).strokeColor('#efdbe6').stroke();
+    y += 20;
 
-    doc.moveDown(3);
+    // ==========================================
+    // 3. SECCIÓN DE REFERENCIA (Solo Paynet)
+    // ==========================================
+    if (referencia) {
+      // Recuadro grisáceo/morado claro de fondo
+      doc.rect(50, y, 500, 70).fill('#f8e8f1');
+      
+      doc.fillColor('#6a1b9a').fontSize(10).font('Helvetica')
+         .text('REFERENCIA DE PAGO EN EFECTIVO', 50, y + 15, { align: 'center', width: 500 });
+         
+      doc.fillColor('#6a1b9a').fontSize(22).font('Courier-Bold')
+         .text(referencia, 50, y + 35, { align: 'center', width: 500 });
+         
+      y += 90;
+    }
 
-    // Pie
-    doc.fontSize(10).font('Helvetica').fillColor('#666666')
+    // ==========================================
+    // 4. TOTAL A PAGAR
+    // ==========================================
+    // Recuadro para el monto total
+    doc.rect(300, y, 250, 40).fill('#f4f4f4');
+    doc.fillColor('#333333').fontSize(12).font('Helvetica')
+       .text('Total donado:', 310, y + 14);
+    doc.fillColor('#6a1b9a').fontSize(18).font('Helvetica-Bold')
+       .text(`$${monto} MXN`, 300, y + 10, { align: 'right', width: 230 });
+
+    // ==========================================
+    // 5. PIE DE PÁGINA (Disclaimer)
+    // ==========================================
+    const footerY = doc.page.height - 100;
+    doc.moveTo(50, footerY).lineTo(550, footerY).lineWidth(1).strokeColor('#efdbe6').stroke();
+    
+    doc.fillColor('#999999').fontSize(9).font('Helvetica')
        .text(
          esPaynet
-           ? 'Este documento no es un comprobante de pago hasta que se realice el cobro en caja.'
-           : 'Este es un comprobante de tu donación.',
-         { align: 'center' }
+           ? 'Este documento no es un comprobante de pago hasta que se realice el cobro en caja.\nPresenta esta ficha en cualquier tienda afiliada.'
+           : 'Este es un comprobante oficial de tu donación.\nGracias por impulsar WOMEN SAFETY y ayudar a proteger a más mujeres.',
+         50, 
+         footerY + 15, 
+         { align: 'center', width: 500 }
        );
 
     doc.end();
   } catch (error) {
     console.error('Error al generar PDF:', error);
     res.status(500).send('Error al generar el ticket');
-  }
+  } 
 };
 
 const METODOS = ['PayPal', 'Tarjeta Crédito/Débito', 'Pago en Efectivo'];
