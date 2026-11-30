@@ -4,26 +4,24 @@ const Donacion = require('../models/Donacion');
 
 exports.generarTicket = (req, res) => {
   try {
-    // 1. Recibimos los datos que nos manda el frontend
-    const { folio, donante, correo, monto, metodo, fecha } = req.body;
+    const { folio, donante, correo, monto, metodo, fecha, referencia } = req.body;
 
-    // 2. Creamos el documento PDF
+    const esPaynet = (metodo || '').toLowerCase().includes('efectivo') ||
+                     (metodo || '').toLowerCase().includes('paynet');
+
     const doc = new PDFDocument({ margin: 50 });
 
-    // 3. Le decimos al navegador que esto es un PDF para descargar
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename=ticket-${folio}.pdf`);
-
-    // 4. Conectamos el PDF con la respuesta HTTP
     doc.pipe(res);
 
-    // 5. DISEÑO DEL TICKET
+    // Encabezado
     doc.fontSize(22).fillColor('#6a1b9a').text('WOMEN SAFETY', { align: 'center' });
     doc.moveDown(0.5);
-    doc.fontSize(14).fillColor('#333333').text('¡Gracias por tu apoyo!', { align: 'center' });
+    doc.fontSize(14).fillColor('#333333')
+       .text(esPaynet ? 'Ficha de pago en efectivo' : '¡Gracias por tu apoyo!', { align: 'center' });
     doc.moveDown(2);
 
-    // Línea
     doc.moveTo(50, doc.y).lineTo(550, doc.y).stroke();
     doc.moveDown(1);
 
@@ -34,22 +32,42 @@ exports.generarTicket = (req, res) => {
     doc.font('Helvetica').text(`Correo: `, { continued: true }).font('Helvetica-Bold').text(correo);
     doc.font('Helvetica').text(`Método: `, { continued: true }).font('Helvetica-Bold').text(metodo);
     doc.font('Helvetica').text(`Fecha: `, { continued: true }).font('Helvetica-Bold').text(fecha);
-    
+
+    // Datos extra solo para Paynet
+    if (referencia) {
+      doc.font('Helvetica').text(`Vigencia: `, { continued: true }).font('Helvetica-Bold').text('72 horas');
+    }
+
     doc.moveDown(1);
     doc.moveTo(50, doc.y).lineTo(550, doc.y).stroke();
     doc.moveDown(1);
 
+    // Referencia destacada (solo Paynet)
+    if (referencia) {
+      doc.fontSize(11).font('Helvetica').fillColor('#666666')
+         .text('Referencia de pago', { align: 'center' });
+      doc.moveDown(0.3);
+      doc.fontSize(20).font('Courier-Bold').fillColor('#6a1b9a')
+         .text(referencia, { align: 'center' });
+      doc.moveDown(1.5);
+    }
+
     // Monto
-    doc.fontSize(16).font('Helvetica-Bold').text(`Total donado: $${monto} MXN`, { align: 'right', color: '#6a1b9a' });
-    
+    doc.fontSize(16).font('Helvetica-Bold').fillColor('#000')
+       .text(`Total donado: $${monto} MXN`, { align: 'right', color: '#6a1b9a' });
+
     doc.moveDown(3);
-    
+
     // Pie
-    doc.fontSize(10).font('Helvetica').fillColor('#666666').text('Este es un comprobante de tu donación.', { align: 'center' });
+    doc.fontSize(10).font('Helvetica').fillColor('#666666')
+       .text(
+         esPaynet
+           ? 'Este documento no es un comprobante de pago hasta que se realice el cobro en caja.'
+           : 'Este es un comprobante de tu donación.',
+         { align: 'center' }
+       );
 
-    // 6. Cerramos el documento
     doc.end();
-
   } catch (error) {
     console.error('Error al generar PDF:', error);
     res.status(500).send('Error al generar el ticket');

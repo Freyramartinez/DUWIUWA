@@ -647,19 +647,20 @@
         '<p style="text-align:center">Tu banco rechazó la transacción. Intenta con otra tarjeta u otro método de pago.</p>';
     } else if (state.method === 'paynet'){
       const ref = Array.from({length:4}, () => Math.floor(1000 + Math.random()*9000)).join(' ');
-      const folioRef = folio('REF');
-      registrarDonacion(folioRef, who, methodName, 'pendiente');
-      $('#ws-result-title').textContent = 'Referencia generada';
-      body.innerHTML = '<p>Presenta esta ficha en caja para realizar tu pago en efectivo.</p>' +
-        '<div class="receipt"><dl>' +
-        '<dt>Monto</dt><dd id="pdf-monto">' + amount + '</dd>' +
-        '<dt>Vigencia</dt><dd>72 horas</dd>' +
-        '<dt>Donante</dt><dd id="pdf-donante">' + escapeHtml(who) + '</dd>' +
-        '<dt>Folio</dt><dd id="pdf-folio">' + folioRef + '</dd>' +
-        '<dt>Método</dt><dd id="pdf-metodo">' + methodName + '</dd>' +
-        '<dt>Fecha</dt><dd id="pdf-fecha">' + date + '</dd>' +
-        '</dl><div class="barcode" aria-hidden="true"></div><div class="ref">' + ref + '</div></div>';
-      
+  const folioRef = folio('REF');
+  registrarDonacion(folioRef, who, methodName, 'pendiente');
+  $('#ws-result-title').textContent = 'Referencia generada';
+  body.innerHTML = '<p>Presenta esta ficha en caja para realizar tu pago en efectivo.</p>' +
+    '<div class="receipt"><dl>' +
+    '<dt>Folio</dt><dd id="pdf-folio">' + folioRef + '</dd>' +
+    '<dt>Donante</dt><dd id="pdf-donante">' + escapeHtml(who) + '</dd>' +
+    '<dt>Monto</dt><dd id="pdf-monto">' + amount + '</dd>' +
+    '<dt>Método</dt><dd id="pdf-metodo">' + methodName + '</dd>' +
+    '<dt>Vigencia</dt><dd>72 horas</dd>' +
+    '<dt>Referencia</dt><dd id="pdf-referencia">' + ref + '</dd>' +
+    '<dt>Fecha</dt><dd id="pdf-fecha">' + date + '</dd>' +
+    '</dl><div class="barcode" aria-hidden="true"></div><div class="ref">' + ref + '</div></div>';
+
       // Hacemos visible el botón para Paynet
       document.getElementById('ws-download-pdf').style.display = 'block'; 
 
@@ -708,7 +709,8 @@
       correo: document.getElementById('ws-email').value || 'No proporcionado',
       monto: document.getElementById('pdf-monto').innerText.replace('$', '').replace(' MXN', '').replace(' / mes', ''),
       metodo: document.getElementById('pdf-metodo').innerText,
-      fecha: document.getElementById('pdf-fecha').innerText
+      fecha: document.getElementById('pdf-fecha').innerText,
+      referencia: document.getElementById('pdf-referencia')?.innerText || ''
     };
 
     try {
